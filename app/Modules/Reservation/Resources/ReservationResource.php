@@ -83,6 +83,8 @@ class ReservationResource extends JsonResource
             'discount_percentage' => $this->discount_percentage,
             'discount_amount'     => $this->discount_amount,
             'additional_fees'     => $this->additional_fees,
+            'extra_days_charged'  => $this->extra_days_charged,
+            'extra_days_amount'   => $this->extra_days_amount,
             'total_amount'        => $this->total_amount,
             'deposit_amount'      => $this->deposit_amount,
             'deposit_paid'        => $this->deposit_paid,

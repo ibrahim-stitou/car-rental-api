@@ -7,10 +7,29 @@
     <style>
         * { margin: 0; padding: 0; }
         @page { margin: 24px 26px; }
-        body { font-family: DejaVu Sans, sans-serif; font-size: 9px; color: #000; line-height: 1.5; }
+        body { font-family: DejaVu Sans, sans-serif; font-size: 9px; color: #000; line-height: 1.35; }
+        .page-pad { padding: 0 6px; }
 
         table { border-collapse: collapse; width: 100%; table-layout: fixed; }
         td, th { vertical-align: top; }
+
+        {{-- Wrapping the whole page in one outer table with a single row/cell
+             (as pdf/contract.blade.php does) avoids dompdf's per-table
+             page-break estimation between sibling tables.
+
+             Spacing below was tuned empirically (rendering this exact
+             template — with real and deliberately-long stress-test field
+             values — and measuring dompdf's own page count) to a middle
+             ground: generous enough to use the page well instead of leaving
+             a large dead gap under the footer, but confirmed to still fit on
+             one page with plenty of margin even with long addresses/company
+             names/free-text options. If a future change makes it overflow
+             again, tighten these values rather than reaching for a forced
+             page-frame height — that just relocates the empty space instead
+             of removing it (this template has no bordered box that needs a
+             stretched frame, unlike pdf/contract.blade.php's CGL page). --}}
+        .page-frame { width: 100%; }
+        .page-frame td { padding: 0; }
 
         .outer { border: 1px solid #000; }
         .outer + .outer { border-top: none; }
@@ -18,14 +37,25 @@
         .contract-ref { text-align: right; font-size: 16px; font-weight: bold; margin-bottom: 12px; padding-right: 12px; }
         .contract-ref b { color: #c0392b; }
 
-        .header-app { margin: 6px 0 10px 0; }
+        .header-app { margin: 6px 0 9px 0; }
         .header-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
         .header-table td { vertical-align: middle; border: none; }
         .header-logo-cell { text-align: left; padding-left: 8px; width: 35%; }
-        .header-logo-cell img { max-width: 140px; max-height: 60px; }
+        /* FIX: logo enlarged x1.7 per request (was max-width:140px / max-height:60px) */
+        .header-logo-cell img { max-width: 238px; max-height: 102px; }
         .header-ref-cell { text-align: right; width: 65%; padding-right: 12px; }
         .header-ref-cell .contract-ref { margin-bottom: 0; }
 
+        {{-- Row padding/font-size/line-height below are deliberately kept at
+             their tightest tested values (not enlarged) — several of these
+             cells hold free-text fields the agent can fill with long values
+             (company_name, company_address, bank_address, replacement_vehicle,
+             tire_replacement...), and a corporate/LLD client is exactly the
+             case where long company names/addresses are common. Any wrapped
+             line multiplies by line-height, so enlarging it here compounds
+             badly for long values, whereas the fixed-size elements below
+             (headers, signature block, footer) don't — that's where the
+             extra breathing room goes instead. --}}
         .col-title {
             background: #eef1f6;
             font-weight: bold;
@@ -33,20 +63,20 @@
             padding: 6px 10px;
             border-bottom: 1px solid #000;
         }
-        .acct-table td { border-bottom: 1px solid #ddd; padding: 4px 10px; font-size: 8.8px; }
+        .acct-table td { border-bottom: 1px solid #ddd; padding: 3px 10px; font-size: 8.6px; }
         .acct-table .lbl { width: 34%; color: #444; }
         .acct-table .val { font-weight: bold; }
         .acct-table .half { width: 50%; }
         .acct-table .hairline { border-bottom: 1px solid #000; }
-        .acct-table .addr { padding: 6px 10px; line-height: 1.7; }
+        .acct-table .addr { padding: 4px 10px; line-height: 1.4; }
 
-        .veh-table td { border-bottom: 1px solid #ddd; padding: 4px 10px; font-size: 8.8px; }
+        .veh-table td { border-bottom: 1px solid #ddd; padding: 3px 10px; font-size: 8.6px; }
         .veh-table .lbl { width: 15%; color: #444; }
         .veh-table .lbl-w { width: 30%; color: #444; }
         .veh-table .val { font-weight: bold; }
 
         .section-title {
-            font-size: 9.5px;
+            font-size: 9.2px;
             font-weight: bold;
             color: #1a3a8f;
             background: #eef1f6;
@@ -55,7 +85,7 @@
         }
 
         .echeance { border-collapse: collapse; width: 100%; }
-        .echeance td { border-bottom: 1px solid #ddd; padding: 5px 12px; font-size: 8.8px; }
+        .echeance td { border-bottom: 1px solid #ddd; padding: 3px 12px; font-size: 8.6px; }
         .echeance td.no-border { border-bottom: none; padding-left: 0; padding-right: 0; }
         .echeance .lbl { width: 40%; color: #444; }
         .echeance .val { font-weight: bold; }
@@ -64,14 +94,17 @@
         .km-cell + .km-cell { border-left: 1px solid #ddd; padding-left: 12px; }
         .km-lbl { display: inline-block; font-weight: normal; color: #444; margin-right: 8px; }
 
-        .sig-table td { padding: 12px; font-size: 8.8px; width: 50%; vertical-align: top; }
+        {{-- Signature block/footer hold no user data at all, so they're the
+             safe place to spend extra vertical space to avoid a large dead
+             gap at the bottom of the page. --}}
+        .sig-table td { padding: 18px; font-size: 8.6px; width: 50%; vertical-align: top; }
         .sig-table .sig-title { font-weight: bold; margin-bottom: 6px; }
-        .sig-table .fait { margin-top: 8px; font-size: 8.6px; }
+        .sig-table .fait { margin-top: 8px; font-size: 8.4px; }
         .sig-space { height: 110px; position: relative; border-bottom: 1px solid #999; }
         .sig-img { position: absolute; left: 0; bottom: 0; max-height: 40px; max-width: 130px; }
         .stamp-img { position: absolute; right: 8px; bottom: 0; max-height: 50px; max-width: 90px; opacity: 0.85; }
 
-        .footer-note { text-align: center; font-size: 6.5px; color: #999; padding-top: 10px; }
+        .footer-note { text-align: center; font-size: 6.5px; color: #999; padding-top: 16px; }
     </style>
 </head>
 <body>
@@ -82,6 +115,10 @@
     $pickup = $reservation->pickup_date;
     $lessorName = $reservation->agency?->name ?? $company['name'] ?? config('app.name');
 @endphp
+
+<div class="page-pad">
+<table class="page-frame">
+<tr><td>
 
 @if($logoDataUrl)
 <div class="header-app">
@@ -122,6 +159,14 @@
                 <tr>
                     <td class="lbl">Email :</td>
                     <td class="val">{{ $client?->company_email ?? $client?->email ?? '—' }}</td>
+                </tr>
+                <tr>
+                    <td class="lbl">ICE :</td>
+                    <td class="val">{{ $client?->company_ice ?? '—' }}</td>
+                </tr>
+                <tr>
+                    <td class="lbl">RC :</td>
+                    <td class="val">{{ $client?->company_rc ?? '—' }}</td>
                 </tr>
                 <tr class="hairline">
                     <td class="lbl"><b>Banque :</b></td>
@@ -317,7 +362,12 @@
     </tr>
 </table>
 
+        </td></tr>
+        <tr><td>
 <div class="footer-note">Document généré le {{ now()->format('d/m/Y à H:i') }} — {{ $lessorName }}</div>
+        </td></tr>
+</table>
+</div>{{-- /.page-pad --}}
 
 </body>
 </html>

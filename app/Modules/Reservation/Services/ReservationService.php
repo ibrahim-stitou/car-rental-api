@@ -290,7 +290,8 @@ class ReservationService
     public function complete(string $id, array $data): Reservation
     {
         $finalAmountOverride = $data['final_total_amount'] ?? null;
-        unset($data['final_total_amount']);
+        $confirmedExtraDays = array_key_exists('confirmed_extra_days', $data) ? (int) $data['confirmed_extra_days'] : null;
+        unset($data['final_total_amount'], $data['confirmed_extra_days']);
 
         $reservation = $this->repository->findByIdOrFail($id);
         $reservation->fill(array_merge($data, [
@@ -310,6 +311,32 @@ class ReservationService
         $reservation->calculateTotal();
         if ($finalAmountOverride !== null) {
             $reservation->total_amount = $finalAmountOverride;
+        }
+
+        // Late-return extra days: calculateTotal() never auto-bills them (see
+        // its docblock) — the agent explicitly picks how many of the detected
+        // extra days/hours to actually charge (0..detected, not necessarily
+        // all of them even if the car came back later still). Re-detected
+        // here from the actual dates rather than trusting the client-supplied
+        // count outright, and clamped to it, so a tampered request can't bill
+        // more than what actually elapsed. Not applied to LLD (month)
+        // reservations, which extend via the separate prolongation flow.
+        if ($confirmedExtraDays !== null && $confirmedExtraDays > 0
+            && $reservation->rental_unit !== 'month'
+            && $reservation->actual_return_date
+            && $reservation->actual_return_date->gt($reservation->return_date)
+        ) {
+            $isHourly = $reservation->rental_unit === 'hour';
+            $divisor  = $isHourly ? 3600 : 86400;
+            $detected = (int) ceil($reservation->return_date->diffInSeconds($reservation->actual_return_date) / $divisor);
+            $rate     = (float) ($isHourly ? $reservation->hourly_rate : $reservation->daily_rate);
+
+            $charged     = min($confirmedExtraDays, $detected);
+            $extraAmount = round($rate * $charged, 2);
+
+            $reservation->extra_days_charged = $charged;
+            $reservation->extra_days_amount  = $extraAmount;
+            $reservation->total_amount      += $extraAmount;
         }
 
         $wasEarlyOrLate = $reservation->actual_return_date && $reservation->return_date

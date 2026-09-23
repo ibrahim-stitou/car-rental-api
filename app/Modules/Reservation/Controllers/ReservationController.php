@@ -80,7 +80,14 @@ class ReservationController extends BaseController
      */
     public function store(StoreReservationRequest $request): JsonResponse
     {
-        $reservation = $this->service->create($request->validated());
+        $data = $request->validated();
+
+        $conflict = $this->conflictingReservation($data['vehicle_id'], $data['pickup_date'], $data['return_date']);
+        if ($conflict) {
+            return $this->conflictError($conflict);
+        }
+
+        $reservation = $this->service->create($data);
         return $this->created(new ReservationResource($reservation->load(['agency', 'vehicle', 'client'])), 'Reservation created');
     }
 
@@ -106,8 +113,64 @@ class ReservationController extends BaseController
      */
     public function update(UpdateReservationRequest $request, string $id): JsonResponse
     {
-        $reservation = $this->service->update($id, $request->validated());
+        $data = $request->validated();
+
+        // vehicle_id itself can't be changed via update (not in
+        // UpdateReservationRequest's rules), only dates can move — but moving
+        // dates on the same vehicle can just as easily create a new overlap,
+        // so re-check whenever either date is touched.
+        if (isset($data['pickup_date']) || isset($data['return_date'])) {
+            $existing = $this->service->find($id);
+            $pickupDate = $data['pickup_date'] ?? $existing->pickup_date;
+            $returnDate = $data['return_date'] ?? $existing->return_date;
+
+            $conflict = $this->conflictingReservation($existing->vehicle_id, $pickupDate, $returnDate, $id);
+            if ($conflict) {
+                return $this->conflictError($conflict);
+            }
+        }
+
+        $reservation = $this->service->update($id, $data);
         return $this->success(new ReservationResource($reservation), 'Reservation updated');
+    }
+
+    /**
+     * Any non-completed/cancelled/no_show reservation on the vehicle whose
+     * period overlaps [$pickupDate, $returnDate). Shared by store()/update()
+     * (hard block) and checkConflict() (informational check from the form).
+     */
+    private function conflictingReservation($vehicleId, $pickupDate, $returnDate, ?string $excludeId = null, array $with = []): ?\App\Models\Reservation
+    {
+        return \App\Models\Reservation::query()
+            ->where('vehicle_id', $vehicleId)
+            ->whereNotIn('status', ['cancelled', 'no_show', 'completed'])
+            ->where('pickup_date', '<', $returnDate)
+            ->where('return_date', '>', $pickupDate)
+            ->when($excludeId, fn($q) => $q->where('id', '!=', $excludeId))
+            ->when($with, fn($q) => $q->with($with))
+            ->first();
+    }
+
+    /**
+     * 422 response for a blocked create/update, carrying enough of the
+     * conflicting reservation for the frontend to link straight to it
+     * ("consultez ou clôturez cette réservation avant d'en créer une nouvelle").
+     */
+    private function conflictError(\App\Models\Reservation $conflict): JsonResponse
+    {
+        return $this->error(
+            'Ce véhicule est déjà réservé du ' . $conflict->pickup_date->format('d/m/Y H:i') .
+            ' au ' . $conflict->return_date->format('d/m/Y H:i') . " (réservation {$conflict->reservation_number}). " .
+            "Consultez ou clôturez cette réservation avant d'en créer une nouvelle pour ce véhicule sur cette période.",
+            422,
+            ['conflict' => [
+                'id'                 => $conflict->id,
+                'reservation_number' => $conflict->reservation_number,
+                'status'             => $conflict->status,
+                'pickup_date'        => $conflict->pickup_date?->toISOString(),
+                'return_date'        => $conflict->return_date?->toISOString(),
+            ]]
+        );
     }
 
     /**
@@ -183,6 +246,7 @@ class ReservationController extends BaseController
             'is_favorable'            => 'nullable|boolean',
             'closure_comment'         => 'nullable|string',
             'final_total_amount'      => 'nullable|numeric|min:0',
+            'confirmed_extra_days'    => 'nullable|integer|min:0',
         ]);
         $reservation = $this->service->complete($id, $data);
         return $this->success(new ReservationResource($reservation), 'Reservation completed (return done)');
@@ -446,18 +510,13 @@ class ReservationController extends BaseController
             'exclude_id'  => 'nullable|uuid',
         ]);
 
-        $conflict = \App\Models\Reservation::query()
-            ->where('vehicle_id', $request->vehicle_id)
-            ->whereNotIn('status', ['cancelled', 'no_show', 'completed'])
-            ->where(function ($q) use ($request) {
-                $q->where(function ($qq) use ($request) {
-                    $qq->where('pickup_date', '<', $request->return_date)
-                       ->where('return_date', '>', $request->pickup_date);
-                });
-            })
-            ->when($request->exclude_id, fn($q) => $q->where('id', '!=', $request->exclude_id))
-            ->with(['client:id,first_name,last_name,phone', 'vehicle:id,brand,model,registration_number'])
-            ->first();
+        $conflict = $this->conflictingReservation(
+            $request->vehicle_id,
+            $request->pickup_date,
+            $request->return_date,
+            $request->exclude_id,
+            ['client:id,first_name,last_name,phone', 'vehicle:id,brand,model,registration_number'],
+        );
 
         if (!$conflict) {
             return $this->success(['has_conflict' => false]);

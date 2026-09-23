@@ -27,6 +27,7 @@ class Reservation extends Model implements HasMedia, Auditable
         'pickup_date', 'return_date', 'actual_return_date', 'rental_unit',
         'pickup_location', 'return_location', 'actual_return_location', 'status',
         'contract_generated_at', 'contract_status', 'is_favorable', 'closure_comment',
+        'extra_days_charged', 'extra_days_amount',
         'daily_rate', 'hourly_rate', 'monthly_rate', 'total_days', 'total_hours', 'total_months', 'subtotal',
         'discount_percentage', 'discount_amount', 'additional_fees', 'total_amount',
         'deposit_amount', 'deposit_paid', 'deposit_paid_at',
@@ -62,6 +63,8 @@ class Reservation extends Model implements HasMedia, Auditable
             'deposit_paid_at'     => 'datetime',
             'initial_mileage'     => 'integer',
             'final_mileage'       => 'integer',
+            'extra_days_charged'  => 'integer',
+            'extra_days_amount'   => 'decimal:2',
             'insurance_included'  => 'boolean',
             'replacement_vehicle_included' => 'boolean',
             'all_risk_franchise_pct' => 'decimal:2',
@@ -165,14 +168,24 @@ class Reservation extends Model implements HasMedia, Auditable
     /**
      * Previews the billing impact of returning on $actualReturnDate without
      * mutating or persisting anything — used to suggest a prorated amount to
-     * the agent before they confirm an early return. Prorates per hour for
-     * hourly reservations, per day otherwise; `unit` tells the frontend which
-     * label to render ("actual_days"/"contracted_days" keys are kept
-     * unit-agnostic for backward compatibility with existing callers).
+     * the agent before they confirm an early return, AND to detect/quantify a
+     * late return. Prorates per hour for hourly reservations, per day
+     * otherwise; `unit` tells the frontend which label to render
+     * ("actual_days"/"contracted_days" keys are kept unit-agnostic for
+     * backward compatibility with existing callers).
+     *
+     * A late return is never auto-prorated into suggested_total_amount (see
+     * calculateTotal()) — the agent must explicitly confirm how many of the
+     * detected extra days/hours to actually bill (0..extra_units_detected,
+     * possibly fewer than what's technically late), so this only *reports*
+     * extra_units_detected/extra_unit_rate for the closure dialog to act on.
+     * Not computed for LLD (month) reservations — those go through a
+     * separate prolongation flow rather than a per-day late fee.
      */
     public function previewEarlyReturn(\Carbon\Carbon $actualReturnDate): array
     {
         $isEarly = $actualReturnDate->lt($this->return_date);
+        $isLate  = $actualReturnDate->gt($this->return_date);
         $billableEndDate = $isEarly ? $actualReturnDate : $this->return_date;
 
         if ($this->rental_unit === 'month') {
@@ -191,12 +204,23 @@ class Reservation extends Model implements HasMedia, Auditable
         $discountAmount = $subtotal * ($this->discount_percentage / 100);
         $suggestedTotal = $subtotal - $discountAmount + ($this->additional_fees ?? 0);
 
+        $extraUnitsDetected = 0;
+        $extraUnitRate = 0;
+        if ($isLate && $this->rental_unit !== 'month') {
+            $divisor = $this->rental_unit === 'hour' ? 3600 : 86400;
+            $extraUnitsDetected = (int) ceil($this->return_date->diffInSeconds($actualReturnDate) / $divisor);
+            $extraUnitRate = (float) ($this->rental_unit === 'hour' ? $this->hourly_rate : $this->daily_rate);
+        }
+
         return [
             'is_early_return'         => $isEarly,
+            'is_late_return'          => $isLate,
             'unit'                    => $this->rental_unit,
             'actual_days'             => $actualUnits,
             'contracted_days'         => $contractedUnits,
             'suggested_total_amount'  => round((float) $suggestedTotal, 2),
+            'extra_units_detected'    => $extraUnitsDetected,
+            'extra_unit_rate'         => $extraUnitRate,
         ];
     }
 
