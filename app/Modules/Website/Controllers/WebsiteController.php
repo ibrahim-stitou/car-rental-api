@@ -27,7 +27,7 @@ class WebsiteController extends BaseController
 
     /**
      * @OA\Get(path="/website/reservations", summary="Demandes de réservation publiques", tags={"Website"}, security={{"bearerAuth":{}}},
-     *   @OA\Parameter(name="status", in="query", @OA\Schema(type="string", enum={"pending","approved","rejected","converted"})),
+     *   @OA\Parameter(name="status", in="query", @OA\Schema(type="string", enum={"new","contacted","awaiting_payment","converted","rejected","cancelled","expired"})),
      *   @OA\Parameter(name="per_page", in="query", @OA\Schema(type="integer", default=15)),
      *   @OA\Response(response=200, description="Success")
      * )

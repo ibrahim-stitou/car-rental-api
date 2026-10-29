@@ -45,6 +45,7 @@ class WebsiteService
         return WebReservation::create([
             'reference'       => WebReservation::generateReference(),
             'vehicle_id'      => $data['vehicle_id'],
+            'agency_id'       => Vehicle::whereKey($data['vehicle_id'])->value('agency_id'),
             'first_name'      => $data['first_name'],
             'last_name'       => $data['last_name'],
             'email'           => $data['email'],
@@ -78,7 +79,7 @@ class WebsiteService
         return DB::transaction(function () use ($id, $extra) {
             $webRes = WebReservation::findOrFail($id);
 
-            if ($webRes->status !== 'pending') {
+            if (! $webRes->is_open) {
                 abort(422, 'Cette demande ne peut plus être approuvée.');
             }
 
@@ -119,7 +120,7 @@ class WebsiteService
             ]);
 
             $webRes->update([
-                'status'         => 'converted',
+                'status'         => WebReservation::STATUS_CONVERTED,
                 'reservation_id' => $reservation->id,
             ]);
 
@@ -131,11 +132,11 @@ class WebsiteService
     {
         $webRes = WebReservation::findOrFail($id);
 
-        if ($webRes->status !== 'pending') {
+        if (! $webRes->is_open) {
             abort(422, 'Cette demande ne peut plus être rejetée.');
         }
 
-        $webRes->update(['status' => 'rejected', 'rejection_reason' => $reason]);
+        $webRes->update(['status' => WebReservation::STATUS_REJECTED, 'rejection_reason' => $reason]);
         return $webRes;
     }
 
@@ -160,10 +161,10 @@ class WebsiteService
     {
         return [
             'total_requests'     => WebReservation::count(),
-            'pending'            => WebReservation::where('status', 'pending')->count(),
-            'approved'           => WebReservation::where('status', 'approved')->count(),
-            'rejected'           => WebReservation::where('status', 'rejected')->count(),
-            'converted'          => WebReservation::where('status', 'converted')->count(),
+            'new'                => WebReservation::where('status', WebReservation::STATUS_NEW)->count(),
+            'contacted'          => WebReservation::where('status', WebReservation::STATUS_CONTACTED)->count(),
+            'rejected'           => WebReservation::where('status', WebReservation::STATUS_REJECTED)->count(),
+            'converted'          => WebReservation::where('status', WebReservation::STATUS_CONVERTED)->count(),
             'vehicles_on_site'   => Vehicle::where('show_on_website', true)->where('is_active', true)->count(),
             'today_requests'     => WebReservation::whereDate('created_at', today())->count(),
         ];
