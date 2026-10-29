@@ -2,6 +2,8 @@
 
 namespace App\Core\Traits;
 
+use App\Modules\Website\Support\Translations;
+
 /**
  * Reads translatable JSON attributes stored as {fr, ar, en}.
  * Falls back to French, then to the first non-empty value.
@@ -21,13 +23,7 @@ trait HasWebsiteTranslations
 
         $locale = in_array($locale, self::WEBSITE_LOCALES, true) ? $locale : self::FALLBACK_LOCALE;
 
-        foreach ([$locale, self::FALLBACK_LOCALE] as $candidate) {
-            if (filled($values[$candidate] ?? null)) {
-                return $values[$candidate];
-            }
-        }
-
-        return collect($values)->first(fn ($value) => filled($value));
+        return Translations::pick($values, $locale);
     }
 
     /** Locales for which the attribute has no value. */

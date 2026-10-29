@@ -141,14 +141,8 @@ class ReservationController extends BaseController
      */
     private function conflictingReservation($vehicleId, $pickupDate, $returnDate, ?string $excludeId = null, array $with = []): ?\App\Models\Reservation
     {
-        return \App\Models\Reservation::query()
-            ->where('vehicle_id', $vehicleId)
-            ->whereNotIn('status', ['cancelled', 'no_show', 'completed'])
-            ->where('pickup_date', '<', $returnDate)
-            ->where('return_date', '>', $pickupDate)
-            ->when($excludeId, fn($q) => $q->where('id', '!=', $excludeId))
-            ->when($with, fn($q) => $q->with($with))
-            ->first();
+        return app(\App\Modules\Reservation\Services\VehicleAvailabilityService::class)
+            ->conflictingReservation($vehicleId, $pickupDate, $returnDate, $excludeId, $with);
     }
 
     /**

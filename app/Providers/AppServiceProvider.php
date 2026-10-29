@@ -2,6 +2,10 @@
 
 namespace App\Providers;
 
+use App\Modules\Website\Support\WebsiteClient;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -72,5 +76,22 @@ class AppServiceProvider extends ServiceProvider
         // try to redirect to route('login'), which throws a confusing
         // RouteNotFoundException instead of a clean 401.
         \Illuminate\Auth\Middleware\Authenticate::redirectUsing(fn () => null);
+
+        $this->configureWebsiteRateLimits();
+    }
+
+    /**
+     * Public website endpoints, limited per visitor IP (the real one forwarded
+     * by the website server, see WebsiteClient::ip()).
+     */
+    private function configureWebsiteRateLimits(): void
+    {
+        RateLimiter::for('website-public', fn (Request $request) =>
+            Limit::perMinute(config('website.rate_limits.public'))->by('website-public:' . WebsiteClient::ip($request)));
+
+        RateLimiter::for('website-submit', fn (Request $request) => [
+            Limit::perMinute(config('website.rate_limits.submit_per_minute'))->by('website-submit:' . WebsiteClient::ip($request)),
+            Limit::perDay(config('website.rate_limits.submit_per_day'))->by('website-submit-day:' . WebsiteClient::ip($request)),
+        ]);
     }
 }

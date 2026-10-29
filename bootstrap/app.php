@@ -127,6 +127,19 @@ return Application::configure(basePath: dirname(__DIR__))
             }
         });
 
+        // Any other HTTP exception (abort(422), 429 from the rate limiter…)
+        // keeps its own status and headers (Retry-After) instead of a 500.
+        $exceptions->renderable(function (\Symfony\Component\HttpKernel\Exception\HttpExceptionInterface $e, $request) {
+            if ($request->expectsJson() || $request->is('api/*')) {
+                $status = $e->getStatusCode();
+                return response()->json([
+                    'success' => false,
+                    'message' => $e->getMessage() ?: (\Symfony\Component\HttpFoundation\Response::$statusTexts[$status] ?? 'Error'),
+                    'code'    => $status,
+                ], $status, $e->getHeaders());
+            }
+        });
+
         // Catch-all: any exception not matched above (e.g. a misconfigured
         // guard, a missing relation, a third-party package error) must still
         // surface a specific, identifiable message instead of Laravel's

@@ -11,53 +11,6 @@ use Illuminate\Support\Facades\DB;
 
 class WebsiteService
 {
-    // ─── Public (no auth) ───────────────────────────────────────────────────
-
-    public function publicVehicles(array $filters = [], int $perPage = 12): LengthAwarePaginator
-    {
-        return Vehicle::query()
-            ->where('show_on_website', true)
-            ->where('is_active', true)
-            ->where('status', 'available')
-            ->when($filters['category'] ?? null, fn($q, $v) => $q->where('category', $v))
-            ->when($filters['min_price'] ?? null, fn($q, $v) => $q->where(
-                DB::raw('COALESCE(website_price_override, daily_rate)'), '>=', $v
-            ))
-            ->when($filters['max_price'] ?? null, fn($q, $v) => $q->where(
-                DB::raw('COALESCE(website_price_override, daily_rate)'), '<=', $v
-            ))
-            ->when($filters['seats'] ?? null, fn($q, $v) => $q->where('seats', '>=', $v))
-            ->with('agency:id,name,city')
-            ->orderByDesc('created_at')
-            ->paginate($perPage);
-    }
-
-    public function publicVehicle(string $id): Vehicle
-    {
-        return Vehicle::where('show_on_website', true)
-            ->where('is_active', true)
-            ->with('agency:id,name,city,phone,address')
-            ->findOrFail($id);
-    }
-
-    public function submitReservation(array $data): WebReservation
-    {
-        return WebReservation::create([
-            'reference'       => WebReservation::generateReference(),
-            'vehicle_id'      => $data['vehicle_id'],
-            'agency_id'       => Vehicle::whereKey($data['vehicle_id'])->value('agency_id'),
-            'first_name'      => $data['first_name'],
-            'last_name'       => $data['last_name'],
-            'email'           => $data['email'],
-            'phone'           => $data['phone'],
-            'pickup_date'     => $data['pickup_date'],
-            'return_date'     => $data['return_date'],
-            'pickup_location' => $data['pickup_location'] ?? null,
-            'message'         => $data['message'] ?? null,
-            'ip_address'      => $data['ip_address'] ?? null,
-        ]);
-    }
-
     // ─── Admin ───────────────────────────────────────────────────────────────
 
     public function listWebReservations(array $filters = [], int $perPage = 15): LengthAwarePaginator
