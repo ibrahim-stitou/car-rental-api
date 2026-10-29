@@ -49,7 +49,7 @@ class VehicleResource extends JsonResource
             'show_on_website' => $this->show_on_website,
             'website_description' => $this->website_description,
             'website_price_override' => $this->website_price_override,
-            'website_price' => $this->website_price_override ?? $this->daily_rate,
+            'website_price' => $this->website_price,
             'photos' => $this->getMediaByCollection('photos'),
             'registration_card' => $this->getFirstMediaUrl('registration_card'),
             'documents_count' => $this->getMedia('documents')->count(),

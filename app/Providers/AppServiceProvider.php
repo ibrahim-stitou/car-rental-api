@@ -67,6 +67,7 @@ class AppServiceProvider extends ServiceProvider
         if ($this->app->runningInConsole()) {
             $this->commands([
                 \App\Modules\Notification\Commands\SendScheduledAlerts::class,
+                \App\Modules\Website\Commands\ExpireWebReservations::class,
             ]);
         }
 

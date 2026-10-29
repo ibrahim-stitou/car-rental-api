@@ -6,6 +6,7 @@ use App\Models\Agency;
 use App\Models\Vehicle;
 use App\Models\WebReservation;
 use App\Modules\Setting\Services\SettingService;
+use App\Modules\Website\Notifications\WebReservationClientNotification;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -25,6 +26,7 @@ class ReservationRequestService
         protected PublicCatalogService $catalog,
         protected SettingService $settings,
         protected TurnstileVerifier $turnstile,
+        protected WebsiteNotifier $notifier,
     ) {}
 
     public function submit(array $data, string $ip): WebReservation
@@ -104,7 +106,12 @@ class ReservationRequestService
             'utm'                => $data['utm'] ?? null,
         ];
 
-        return $this->createWithUniqueReference($attributes);
+        $request = $this->createWithUniqueReference($attributes);
+
+        $this->notifier->requestCreated($request);
+        $this->notifier->client($request, WebReservationClientNotification::RECEIVED);
+
+        return $request;
     }
 
     public function findByToken(string $token): WebReservation
@@ -130,6 +137,8 @@ class ReservationRequestService
                 'meta' => ['from' => $from, 'to' => WebReservation::STATUS_CANCELLED, 'by' => 'client'],
             ]);
         });
+
+        $this->notifier->requestCancelledByClient($request);
 
         return $request->fresh(['vehicle.media', 'agency', 'returnAgency', 'pickupPoint']);
     }

@@ -12,6 +12,16 @@ return [
     // Public URL of the website (links in e-mails, tracking page)
     'url' => env('WEBSITE_URL', 'http://localhost:3001'),
 
+    // Shared with the website's POST /api/revalidate (cache refresh after catalogue changes)
+    'revalidate_secret' => env('WEBSITE_REVALIDATE_SECRET'),
+
+    // Below this daily price a vehicle cannot be published (protects against placeholder prices)
+    'min_publish_price' => (float) env('WEBSITE_MIN_PUBLISH_PRICE', 50),
+
+    // Publication checklist
+    'min_vehicle_photos' => 4,
+    'min_photo_width'    => 1200,
+
     'turnstile' => [
         'secret'     => env('TURNSTILE_SECRET_KEY'),
         'verify_url' => 'https://challenges.cloudflare.com/turnstile/v0/siteverify',

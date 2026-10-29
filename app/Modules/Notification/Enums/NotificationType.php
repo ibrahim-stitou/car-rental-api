@@ -53,6 +53,10 @@ enum NotificationType: string
     case USER_DEACTIVATED = 'user.deactivated';
     case SYSTEM_ALERT = 'system.alert';
 
+    // ─── Website ───
+    case WEBSITE_REQUEST_CREATED = 'website.request_created';
+    case WEBSITE_REQUEST_CANCELLED = 'website.request_cancelled';
+
     public function label(): string
     {
         return match ($this) {
@@ -87,6 +91,8 @@ enum NotificationType: string
             self::USER_CREATED => 'Nouvel utilisateur créé',
             self::USER_DEACTIVATED => 'Utilisateur désactivé',
             self::SYSTEM_ALERT => 'Alerte système',
+            self::WEBSITE_REQUEST_CREATED => 'Nouvelle demande du site web',
+            self::WEBSITE_REQUEST_CANCELLED => 'Demande du site annulée par le client',
         };
     }
 
@@ -101,7 +107,7 @@ enum NotificationType: string
             self::VIGNETTE_EXPIRING_SOON, self::VIGNETTE_UNPAID,
             self::CLIENT_BLACKLISTED, self::CLIENT_LICENSE_EXPIRING,
             self::USER_DEACTIVATED, self::VEHICLE_MILEAGE_ALERT,
-            self::RESERVATION_CANCELLED => 'warning',
+            self::RESERVATION_CANCELLED, self::WEBSITE_REQUEST_CREATED => 'warning',
 
             default => 'info',
         };
@@ -131,6 +137,8 @@ enum NotificationType: string
             self::USER_CREATED, self::USER_DEACTIVATED => 'user',
 
             self::SYSTEM_ALERT => 'bell',
+
+            self::WEBSITE_REQUEST_CREATED, self::WEBSITE_REQUEST_CANCELLED => 'globe',
         };
     }
 }

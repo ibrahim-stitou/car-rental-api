@@ -41,12 +41,23 @@ class VehicleService
 
     public function create(array $data): Vehicle
     {
-        return $this->repository->create($data);
+        return $this->repository->create($this->withoutPublication($data));
     }
 
     public function update(string $id, array $data): Vehicle
     {
-        return $this->repository->update($id, $data);
+        return $this->repository->update($id, $this->withoutPublication($data));
+    }
+
+    /**
+     * Publishing on the website goes only through POST /website/vehicles/{id}/publish,
+     * which enforces the completeness checklist (photos, texts in 3 languages…).
+     */
+    private function withoutPublication(array $data): array
+    {
+        unset($data['show_on_website'], $data['website_published_at']);
+
+        return $data;
     }
 
     public function delete(string $id): bool

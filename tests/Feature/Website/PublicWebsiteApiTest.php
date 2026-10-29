@@ -211,7 +211,9 @@ class PublicWebsiteApiTest extends TestCase
         $this->assertSame($this->agency->id, $request->agency_id);
         $this->assertSame('10.0.0.1', $request->ip_address);
         $this->assertSame('WEB-' . date('Y') . '-0001', $request->reference);
-        $this->assertSame(1, $request->events()->count());
+        $this->assertSame(1, $request->events()->where('type', 'status_change')->count());
+        // Staff and client notifications are traced in the timeline
+        $this->assertSame(['client_received', 'staff_new_request'], $request->events()->where('type', 'notification_sent')->pluck('outcome')->sort()->values()->all());
     }
 
     public function test_references_are_sequential(): void
