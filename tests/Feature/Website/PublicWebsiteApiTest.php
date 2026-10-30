@@ -175,6 +175,15 @@ class PublicWebsiteApiTest extends TestCase
             ->assertJsonCount(2, 'data.notices');
     }
 
+    public function test_an_empty_translation_saved_as_a_list_reads_as_null(): void
+    {
+        WebsiteExtra::where('code', 'child_seat')->update(['description' => '[]']);
+
+        $this->getJson('/api/v1/public/extras')
+            ->assertOk()
+            ->assertJsonPath('data.0.description', null);
+    }
+
     public function test_prices_are_hidden_when_disabled_in_settings(): void
     {
         app(SettingService::class)->updateGroup('website', ['show_prices' => 'false']);

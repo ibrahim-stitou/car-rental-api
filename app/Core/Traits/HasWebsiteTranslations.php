@@ -22,8 +22,10 @@ trait HasWebsiteTranslations
         }
 
         $locale = in_array($locale, self::WEBSITE_LOCALES, true) ? $locale : self::FALLBACK_LOCALE;
+        $picked = Translations::pick($values, $locale);
 
-        return Translations::pick($values, $locale);
+        // An empty value saved as [] (or any non-text value) means "no translation"
+        return is_string($picked) && $picked !== '' ? $picked : null;
     }
 
     /** Locales for which the attribute has no value. */
