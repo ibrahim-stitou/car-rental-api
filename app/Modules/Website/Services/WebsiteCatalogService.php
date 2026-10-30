@@ -109,6 +109,20 @@ class WebsiteCatalogService
         }
     }
 
+    /**
+     * A published sheet may be edited as long as the edit does not remove
+     * anything: items that were already missing (e.g. photos deleted since
+     * publication) must not block fixing the rest of the sheet.
+     */
+    private function assertNothingRemoved(array $before, array $after, string $message): void
+    {
+        $removed = array_values(array_diff($after['missing'], $before['missing']));
+
+        if ($removed !== []) {
+            throw ValidationException::withMessages(['checklist' => $removed, 'message' => [$message]]);
+        }
+    }
+
     // ─── Vehicles ───────────────────────────────────────────────────────────
 
     public function vehicles(array $filters, ?User $user, int $perPage = 15): LengthAwarePaginator
@@ -135,10 +149,11 @@ class WebsiteCatalogService
 
     public function updateVehicle(Vehicle $vehicle, array $data): Vehicle
     {
+        $before = $vehicle->show_on_website ? $this->vehicleChecklist($vehicle) : null;
         $vehicle->fill($data);
 
-        if ($vehicle->show_on_website) {
-            $this->assertComplete($this->vehicleChecklist($vehicle), 'Un véhicule publié doit rester complet : dépubliez-le avant de retirer ces informations.');
+        if ($before) {
+            $this->assertNothingRemoved($before, $this->vehicleChecklist($vehicle), 'Un véhicule publié doit rester complet : dépubliez-le avant de retirer ces informations.');
         }
 
         $previousSlug = $vehicle->getOriginal('website_slug');
@@ -202,10 +217,11 @@ class WebsiteCatalogService
 
     public function updateAgency(Agency $agency, array $data): Agency
     {
+        $before = $agency->show_on_website ? $this->agencyChecklist($agency) : null;
         $agency->fill($data);
 
-        if ($agency->show_on_website) {
-            $this->assertComplete($this->agencyChecklist($agency), 'Une agence publiée doit rester complète : dépubliez-la avant de retirer ces informations.');
+        if ($before) {
+            $this->assertNothingRemoved($before, $this->agencyChecklist($agency), 'Une agence publiée doit rester complète : dépubliez-la avant de retirer ces informations.');
         }
 
         $previousSlug = $agency->getOriginal('slug');

@@ -91,6 +91,20 @@ class WebsiteCatalogTest extends TestCase
         $this->authAs($this->catalogAdmin)->deleteJson("/api/v1/website/vehicles/{$this->vehicle->id}/photos/{$photoId}")->assertStatus(422);
     }
 
+    public function test_an_already_incomplete_published_sheet_can_still_be_edited(): void
+    {
+        // Published before the checklist existed: no photo, no translation
+        $this->vehicle->update(['show_on_website' => true]);
+
+        $this->authAs($this->catalogAdmin)->patchJson("/api/v1/website/vehicles/{$this->vehicle->id}", ['doors' => 5])
+            ->assertOk()
+            ->assertJsonPath('data.doors', 5);
+
+        $this->authAs($this->catalogAdmin)->patchJson("/api/v1/website/vehicles/{$this->vehicle->id}", ['doors' => null])
+            ->assertStatus(422)
+            ->assertJsonPath('errors.checklist', ['doors']);
+    }
+
     public function test_the_vehicle_form_can_no_longer_publish_directly(): void
     {
         $this->authAs($this->catalogAdmin)->putJson("/api/v1/vehicles/{$this->vehicle->id}", ['show_on_website' => true, 'color' => 'Noir']);
