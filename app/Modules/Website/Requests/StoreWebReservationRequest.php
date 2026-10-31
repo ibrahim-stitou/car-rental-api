@@ -3,6 +3,7 @@
 namespace App\Modules\Website\Requests;
 
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 /**
  * Reservation request sent from the public website. Business rules
@@ -19,7 +20,13 @@ class StoreWebReservationRequest extends FormRequest
             'return_agency'      => 'nullable|string|max:255',
             'pickup_point_id'    => 'nullable|uuid',
             'delivery_requested' => 'nullable|boolean',
-            'delivery_address'   => 'nullable|required_if:delivery_requested,true,1|string|max:255',
+            // A delivery needs either one of the agency's pickup points or a free address
+            'delivery_address'   => [
+                'nullable',
+                Rule::requiredIf(fn () => $this->boolean('delivery_requested') && blank($this->input('pickup_point_id'))),
+                'string',
+                'max:255',
+            ],
             'pickup_at'          => 'required|date',
             'return_at'          => 'required|date|after:pickup_at',
             'first_name'         => 'required|string|max:100',
@@ -47,6 +54,7 @@ class StoreWebReservationRequest extends FormRequest
         return [
             'website.prohibited' => 'bot_detected',
             'consent.accepted'   => 'consent_required',
+            'delivery_address.required' => 'delivery_address_required',
         ];
     }
 }

@@ -278,11 +278,23 @@ class PublicWebsiteApiTest extends TestCase
         $point = $this->agency->pickupPoints()->create(['name' => ['fr' => 'Aéroport'], 'type' => 'airport']);
         $returnAgency = Agency::factory()->create(['show_on_website' => true]);
 
-        $this->submit($this->requestPayload(['pickup_point_id' => $point->id, 'return_agency' => $returnAgency->slug]))
+        // The website sends delivery_requested with the chosen point and no free address
+        $this->submit($this->requestPayload(['delivery_requested' => true, 'pickup_point_id' => $point->id, 'return_agency' => $returnAgency->slug]))
             ->assertCreated()
             ->assertJsonPath('data.pickup_point', 'Aéroport')
             ->assertJsonPath('data.delivery_requested', true)
             ->assertJsonPath('data.return_agency.slug', $returnAgency->slug);
+    }
+
+    public function test_delivery_needs_a_point_or_an_address(): void
+    {
+        $this->submit($this->requestPayload(['delivery_requested' => true]))
+            ->assertStatus(422)
+            ->assertJsonPath('errors.delivery_address.0', 'delivery_address_required');
+
+        $this->submit($this->requestPayload(['delivery_requested' => true, 'delivery_address' => 'Hôtel Continental, Tanger']), '10.0.0.2')
+            ->assertCreated()
+            ->assertJsonPath('data.delivery_requested', true);
     }
 
     public function test_client_can_track_and_cancel_with_the_token_only(): void
