@@ -4,6 +4,7 @@ namespace App\Modules\Reservation\Requests;
 
 use App\Models\Client;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class StoreReservationRequest extends FormRequest
 {
@@ -22,7 +23,11 @@ class StoreReservationRequest extends FormRequest
     {
         $rules = [
             'agency_id'              => 'required|uuid|exists:agencies,id',
-            'vehicle_id'             => 'required|uuid|exists:vehicles,id',
+            // The car must belong to the agency the reservation is made from
+            'vehicle_id'             => [
+                'required', 'uuid',
+                Rule::exists('vehicles', 'id')->where('agency_id', $this->input('agency_id'))->whereNull('deleted_at'),
+            ],
             'client_id'              => 'required|uuid|exists:clients,id',
             'pickup_date'            => 'required|date',
             'return_date'            => 'required|date|after:pickup_date',
@@ -71,5 +76,12 @@ class StoreReservationRequest extends FormRequest
         }
 
         return $rules;
+    }
+
+    public function messages(): array
+    {
+        return [
+            'vehicle_id.exists' => "Ce véhicule n'appartient pas à l'agence choisie.",
+        ];
     }
 }
