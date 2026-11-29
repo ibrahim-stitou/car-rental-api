@@ -2,13 +2,17 @@
 
 namespace App\Modules\Insurance\Services;
 
+use App\Core\Services\LinkedExpenseService;
 use App\Models\Insurance;
 use App\Modules\Insurance\Repositories\InsuranceRepository;
 use Illuminate\Pagination\LengthAwarePaginator;
 
 class InsuranceService
 {
-    public function __construct(protected InsuranceRepository $repository) {}
+    public function __construct(
+        protected InsuranceRepository $repository,
+        protected LinkedExpenseService $expenses,
+    ) {}
 
     public function datatable(array $filters = [])
     {
@@ -31,18 +35,39 @@ class InsuranceService
 
     public function create(array $data): Insurance
     {
+        $createExpense = (bool) ($data['create_expense'] ?? false);
+        unset($data['create_expense']);
         $data['created_by'] = auth('api')->id();
-        return $this->repository->create($data);
+        $model = $this->repository->create($data);
+        $this->syncExpense($model, $createExpense);
+        return $model->fresh();
     }
 
     public function update(string $id, array $data): Insurance
     {
-        return $this->repository->update($id, $data);
+        $createExpense = (bool) ($data['create_expense'] ?? false);
+        unset($data['create_expense']);
+        $model = $this->repository->update($id, $data);
+        $this->syncExpense($model, $createExpense);
+        return $model->fresh();
     }
 
     public function delete(string $id): bool
     {
+        $this->expenses->detach($this->repository->findByIdOrFail($id));
         return $this->repository->delete($id);
+    }
+
+    /** Records (or updates) the cost of this insurance as an expense of the vehicle. */
+    private function syncExpense(Insurance $model, bool $create): void
+    {
+        $model->loadMissing('vehicle');
+        $this->expenses->sync($model, [
+            'title' => 'Assurance : ' . trim($model->insurance_company . ' ' . $model->policy_number),
+            'category' => 'insurance',
+            'amount' => $model->premium_amount,
+            'expense_date' => $model->start_date,
+        ], $create);
     }
 
     public function expired(int $perPage = 15): LengthAwarePaginator

@@ -12,6 +12,8 @@ class UpdateVignetteRequest extends FormRequest
     {
         return [
             'vehicle_id'        => 'sometimes|uuid|exists:vehicles,id',
+            // Also record the cost as an expense of the vehicle
+            'create_expense'    => 'nullable|boolean',
             'year'              => 'sometimes|integer|min:2020|max:' . (date('Y') + 1),
             'issue_date'        => 'sometimes|date',
             'expiry_date'       => 'sometimes|date|after:issue_date',

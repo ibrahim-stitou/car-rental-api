@@ -12,6 +12,8 @@ class UpdateTechnicalInspectionRequest extends FormRequest
     {
         return [
             'vehicle_id'           => 'sometimes|uuid|exists:vehicles,id',
+            // Also record the cost as an expense of the vehicle
+            'create_expense'       => 'nullable|boolean',
             'inspection_date'      => 'sometimes|date',
             'expiry_date'          => 'sometimes|date|after:inspection_date',
             'result'               => 'sometimes|in:passed,failed,pending',

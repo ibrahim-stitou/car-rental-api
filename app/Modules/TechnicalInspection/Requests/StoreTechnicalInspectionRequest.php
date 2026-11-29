@@ -12,6 +12,8 @@ class StoreTechnicalInspectionRequest extends FormRequest
     {
         return [
             'vehicle_id'           => 'required|uuid|exists:vehicles,id',
+            // Also record the cost as an expense of the vehicle
+            'create_expense'       => 'nullable|boolean',
             'inspection_date'      => 'required|date',
             'expiry_date'          => 'required|date|after:inspection_date',
             'result'               => 'required|in:passed,failed,pending',

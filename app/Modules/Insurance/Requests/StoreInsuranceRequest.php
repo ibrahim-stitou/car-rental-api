@@ -13,6 +13,8 @@ class StoreInsuranceRequest extends FormRequest
     {
         return [
             'vehicle_id'        => 'required|uuid|exists:vehicles,id',
+            // Also record the cost as an expense of the vehicle
+            'create_expense'    => 'nullable|boolean',
             'insurance_company' => 'required|string|max:255',
             'policy_number'     => 'required|string|unique:insurances,policy_number',
             'type'              => ['required', Rule::exists('parameters', 'value')->where('category', 'insurance_type')->where('is_active', true)],

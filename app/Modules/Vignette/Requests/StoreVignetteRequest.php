@@ -12,6 +12,8 @@ class StoreVignetteRequest extends FormRequest
     {
         return [
             'vehicle_id'        => 'required|uuid|exists:vehicles,id',
+            // Also record the cost as an expense of the vehicle
+            'create_expense'    => 'nullable|boolean',
             'year'              => 'required|integer|min:2020|max:' . (date('Y') + 1),
             'issue_date'        => 'required|date',
             'expiry_date'       => 'required|date|after:issue_date',

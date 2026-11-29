@@ -2,13 +2,17 @@
 
 namespace App\Modules\Vignette\Services;
 
+use App\Core\Services\LinkedExpenseService;
 use App\Models\Vignette;
 use App\Modules\Vignette\Repositories\VignetteRepository;
 use Illuminate\Pagination\LengthAwarePaginator;
 
 class VignetteService
 {
-    public function __construct(protected VignetteRepository $repository) {}
+    public function __construct(
+        protected VignetteRepository $repository,
+        protected LinkedExpenseService $expenses,
+    ) {}
 
     public function datatable(array $filters = [])
     {
@@ -31,18 +35,40 @@ class VignetteService
 
     public function create(array $data): Vignette
     {
+        $createExpense = (bool) ($data['create_expense'] ?? false);
+        unset($data['create_expense']);
         $data['created_by'] = auth('api')->id();
-        return $this->repository->create($data);
+        $model = $this->repository->create($data);
+        $this->syncExpense($model, $createExpense);
+        return $model->fresh();
     }
 
     public function update(string $id, array $data): Vignette
     {
-        return $this->repository->update($id, $data);
+        $createExpense = (bool) ($data['create_expense'] ?? false);
+        unset($data['create_expense']);
+        $model = $this->repository->update($id, $data);
+        $this->syncExpense($model, $createExpense);
+        return $model->fresh();
     }
 
     public function delete(string $id): bool
     {
+        $this->expenses->detach($this->repository->findByIdOrFail($id));
         return $this->repository->delete($id);
+    }
+
+    /** Records (or updates) the cost of this vignette as an expense of the vehicle. */
+    private function syncExpense(Vignette $model, bool $create): void
+    {
+        $model->loadMissing('vehicle');
+        $this->expenses->sync($model, [
+            'title' => 'Vignette ' . $model->year,
+            'category' => 'vignette',
+            'amount' => $model->amount,
+            'expense_date' => $model->paid_at ?? $model->issue_date,
+            'payment_method' => $model->payment_method,
+        ], $create);
     }
 
     public function expired(int $perPage = 15): LengthAwarePaginator
@@ -64,6 +90,8 @@ class VignetteService
             'payment_method'    => $data['payment_method'] ?? null,
             'payment_reference' => $data['payment_reference'] ?? null,
         ]);
+        // The linked expense (if any) moves to the real payment date
+        $this->syncExpense($vignette, false);
         return $vignette->fresh();
     }
 }

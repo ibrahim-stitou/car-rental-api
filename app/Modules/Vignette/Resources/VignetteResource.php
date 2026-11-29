@@ -11,6 +11,8 @@ class VignetteResource extends JsonResource
     {
         return [
             'id'                => $this->id,
+            'expense_id'        => $this->expense_id,
+            'vehicle_id'        => $this->vehicle_id,
             'vehicle'           => $this->whenLoaded('vehicle', fn() => [
                 'id'        => $this->vehicle->id,
                 'full_name' => $this->vehicle->full_name,
