@@ -27,6 +27,8 @@ class UpdateVehicleRequest extends FormRequest
             'monthly_rate'        => 'nullable|numeric|min:0',
             'deposit_amount'      => 'sometimes|numeric|min:0',
             'mileage'             => 'sometimes|integer|min:0',
+            'purchase_date'       => 'sometimes|nullable|date|before_or_equal:today',
+            'purchase_price'      => 'sometimes|nullable|numeric|min:0|max:99999999',
             'average_consumption' => 'nullable|numeric|min:0|max:99.99',
             'status'                   => 'nullable|in:available,rented,maintenance,out_of_service',
             'condition'                => 'nullable|in:bon_etat,leger_dommage,accidente,hors_service',

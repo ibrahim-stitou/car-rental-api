@@ -27,6 +27,8 @@ class StoreVehicleRequest extends FormRequest
             'monthly_rate'        => 'nullable|numeric|min:0',
             'deposit_amount'      => 'required|numeric|min:0',
             'mileage'             => 'required|integer|min:0',
+            'purchase_date'       => 'nullable|date|before_or_equal:today',
+            'purchase_price'      => 'nullable|numeric|min:0|max:99999999',
             'average_consumption' => 'nullable|numeric|min:0|max:99.99',
             'status'                   => 'nullable|in:available,rented,maintenance,out_of_service',
             'condition'                => 'nullable|in:bon_etat,leger_dommage,accidente,hors_service',

@@ -25,6 +25,7 @@ class Vehicle extends Model implements HasMedia, Auditable
         'agency_id', 'brand', 'model', 'year', 'registration_number',
         'vin', 'color', 'category', 'fuel_type', 'transmission',
         'seats', 'daily_rate', 'hourly_rate', 'monthly_rate', 'deposit_amount', 'mileage', 'average_consumption',
+        'purchase_date', 'purchase_price',
         'status', 'condition', 'is_active', 'notes', 'has_adblue', 'description',
         'show_on_website', 'website_description', 'website_price_override',
     ];
@@ -41,6 +42,8 @@ class Vehicle extends Model implements HasMedia, Auditable
             'monthly_rate'   => 'decimal:2',
             'deposit_amount' => 'decimal:2',
             'mileage'        => 'integer',
+            'purchase_date'  => 'date',
+            'purchase_price' => 'decimal:2',
             'average_consumption'     => 'decimal:2',
             'is_active'               => 'boolean',
             'has_adblue'              => 'boolean',

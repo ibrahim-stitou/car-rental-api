@@ -38,6 +38,8 @@ class VehicleResource extends JsonResource
             'monthly_rate' => $this->monthly_rate,
             'deposit_amount' => $this->deposit_amount,
             'mileage' => $this->mileage,
+            'purchase_date' => $this->purchase_date?->toDateString(),
+            'purchase_price' => $this->purchase_price !== null ? (float) $this->purchase_price : null,
             'average_consumption' => $this->average_consumption !== null ? (float)$this->average_consumption : null,
             'status' => $this->status,
             'condition' => $this->condition,
