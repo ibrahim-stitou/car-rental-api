@@ -249,7 +249,8 @@ class VehicleController extends BaseController
         // not inflate this vehicle's revenue/count stats.
         $rq = $vehicle->reservations()->whereNull('legacy_id');
 
-        $totalRevenue = (float) (clone $rq)->where('reservations.status', 'completed')
+        // Money collected on this car, migrated history included (same definition as /analytics)
+        $totalRevenue = (float) $vehicle->reservations()
             ->join('reservation_payments', 'reservations.id', '=', 'reservation_payments.reservation_id')
             ->sum('reservation_payments.amount');
 
@@ -331,7 +332,8 @@ class VehicleController extends BaseController
                 'total_revenue'    => $totalRevenue,
                 'maintenance_cost' => $maintenanceCost,
                 'expense_cost'     => $expenseCost,
-                'net_revenue'      => $totalRevenue - $maintenanceCost - $expenseCost,
+                // Maintenances already create their own expense: counting them again would double them
+                'net_revenue'      => $totalRevenue - $expenseCost,
             ],
             'active_reservation'   => $activeReservation,
             'current_insurance'    => $currentInsurance,
